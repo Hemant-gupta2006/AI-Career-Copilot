@@ -40,8 +40,8 @@
         </button>
 
         <div class="lang-switch" role="group" aria-label="Language switch">
-          <button type="button" class="lang-btn active" data-lang="en" onclick="setLanguage('en')">EN</button>
-          <button type="button" class="lang-btn" data-lang="hi" onclick="setLanguage('hi')">हिन्दी</button>
+          <button type="button" class="lang-btn active" data-lang="en" onclick="setLanguage('en', true, true)">EN</button>
+          <button type="button" class="lang-btn" data-lang="hi" onclick="setLanguage('hi', true, true)">हिन्दी</button>
         </div>
 
         <button type="button" class="nav-btn" onclick="openModal('promptModal')" title="Open Prompt Engineering Studio">
@@ -171,7 +171,7 @@
 
         <div class="control-group">
           <label for="outputLangSelect" data-i18n="labelOutputLang">Report Language</label>
-          <select id="outputLangSelect" class="control-select" onchange="setLanguage(this.value)">
+          <select id="outputLangSelect" class="control-select" onchange="setLanguage(this.value, true, true)">
             <option value="en">English</option>
             <option value="hi">हिन्दी (Hindi)</option>
           </select>

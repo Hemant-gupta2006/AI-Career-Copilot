@@ -274,12 +274,15 @@ const state = {
   hasServerKey: false,
   serverAvailable: false,
   language: 'en',
+  reportLanguage: 'en',
   activePersona: 'general',
   currentAnalysis: null,
   currentMeta: null,
+  translationCache: {},
   history: [],
   promptVersions: [],
-  isAnalyzing: false
+  isAnalyzing: false,
+  isTranslating: false
 };
 
 // Utility: Safe HTML escaping
@@ -394,7 +397,7 @@ function saveBrandSettings() {
 }
 
 // Multi-language (EN / HI)
-function setLanguage(lang, notify = false) {
+function setLanguage(lang, notify = false, autoTranslate = false) {
   state.language = lang === 'hi' ? 'hi' : 'en';
   localStorage.setItem(STORAGE_KEYS.LANGUAGE, state.language);
 
@@ -410,9 +413,15 @@ function setLanguage(lang, notify = false) {
     if (dict[key]) el.textContent = dict[key];
   });
 
+  if (autoTranslate && state.currentAnalysis && state.reportLanguage !== state.language) {
+    translateCurrentResult(state.language);
+    return;
+  }
+
   const translateBtnText = document.getElementById('translateBtnText');
-  if (translateBtnText) {
-    translateBtnText.textContent = state.language === 'hi' ? 'Translate to English' : 'Translate to हिन्दी';
+  if (translateBtnText && !state.isTranslating) {
+    const shownLang = state.currentAnalysis ? state.reportLanguage : state.language;
+    translateBtnText.textContent = shownLang === 'hi' ? 'Translate to English' : 'Translate to हिन्दी';
   }
 
   if (notify) {
@@ -898,7 +907,7 @@ async function callGeminiDirectFromBrowser(apiKey, payload) {
         contents: [{ parts: [{ text: prompt }] }],
         generationConfig: {
           temperature: 0.3,
-          maxOutputTokens: 4096,
+          maxOutputTokens: 8192,
           responseMimeType: 'application/json'
         }
       })
@@ -1002,6 +1011,7 @@ async function analyzeResume() {
     const prevDelta = computeScoreDelta(analysis.ats_score, meta.roleLabel);
     state.currentAnalysis = analysis;
     state.currentMeta = meta;
+    state.translationCache = { [state.language]: analysis };
 
     saveToHistory({ ...meta, analysis });
     renderAnalysisResults(analysis, meta, prevDelta);
@@ -1065,9 +1075,18 @@ function showErrorState(title, message, actions = []) {
 }
 
 // Render Results
-function renderAnalysisResults(analysis, meta, delta = null) {
+function renderAnalysisResults(analysis, meta, delta = null, shouldScroll = true) {
   const canvas = document.getElementById('resultsCanvas');
   canvas.style.display = 'block';
+
+  const detectedHindi = /[\u0900-\u097F]/.test(analysis.summary || '');
+  state.reportLanguage = meta?.language === 'hi' || detectedHindi ? 'hi' : 'en';
+  const isHi = state.reportLanguage === 'hi';
+
+  const translateBtnText = document.getElementById('translateBtnText');
+  if (translateBtnText && !state.isTranslating) {
+    translateBtnText.textContent = isHi ? 'Translate to English' : 'Translate to हिन्दी';
+  }
 
   const score = Math.min(100, Math.max(0, Math.round(Number(analysis.ats_score) || 0)));
   const circumference = 2 * Math.PI * 52; // 326.73
@@ -1078,17 +1097,17 @@ function renderAnalysisResults(analysis, meta, delta = null) {
 
   let tierColor = 'var(--danger)';
   let tierBg = 'var(--danger-soft)';
-  let tierText = 'Needs Major Tailoring';
+  let tierText = isHi ? 'बड़े सुधार की आवश्यकता' : 'Needs Major Tailoring';
   if (score >= 80) {
     tierColor = 'var(--success)';
     tierBg = 'var(--success-soft)';
-    tierText = 'Strong Match';
+    tierText = isHi ? 'उत्कृष्ट मिलान' : 'Strong Match';
   } else if (score >= 60) {
     tierColor = 'var(--warning)';
     tierBg = 'var(--warning-soft)';
-    tierText = 'Good Match';
+    tierText = isHi ? 'अच्छा मिलान' : 'Good Match';
   } else if (score >= 45) {
-    tierText = 'Fair Match';
+    tierText = isHi ? 'औसत मिलान' : 'Fair Match';
   }
 
   progressCircle.style.stroke = tierColor;
@@ -1177,7 +1196,9 @@ function renderAnalysisResults(analysis, meta, delta = null) {
 
   document.getElementById('resJsonPreview').textContent = JSON.stringify(analysis, null, 2);
 
-  canvas.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (shouldScroll) {
+    canvas.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
 }
 
 function setSubScore(key, val) {
@@ -1198,12 +1219,29 @@ function switchResultTab(tabName) {
 }
 
 // Translate existing result between EN and HI
-async function translateCurrentResult() {
-  if (!state.currentAnalysis) return;
-  const targetLang = state.language === 'hi' ? 'en' : 'hi';
+async function translateCurrentResult(explicitTargetLang = null) {
+  if (!state.currentAnalysis || state.isTranslating) return;
+  const targetLang = explicitTargetLang || (state.reportLanguage === 'hi' ? 'en' : 'hi');
+  if (state.reportLanguage === targetLang) return;
+
+  if (state.translationCache && state.translationCache[targetLang]) {
+    state.currentAnalysis = state.translationCache[targetLang];
+    state.reportLanguage = targetLang;
+    if (state.currentMeta) state.currentMeta.language = targetLang;
+    setLanguage(targetLang, false, false);
+    renderAnalysisResults(state.currentAnalysis, state.currentMeta, null, false);
+    showToast(targetLang === 'hi' ? 'हिन्दी अनुवाद दिखाया गया' : 'Switched to English');
+    return;
+  }
+
+  state.isTranslating = true;
   const btn = document.getElementById('translateResultBtn');
-  btn.disabled = true;
-  showToast(targetLang === 'hi' ? 'Translating report to Hindi...' : 'Translating report to English...');
+  const btnText = document.getElementById('translateBtnText');
+  const langSelect = document.getElementById('outputLangSelect');
+  if (btn) btn.disabled = true;
+  if (langSelect) langSelect.disabled = true;
+  if (btnText) btnText.textContent = targetLang === 'hi' ? 'अनुवाद हो रहा है...' : 'Translating...';
+  showToast(targetLang === 'hi' ? 'रिपोर्ट का हिन्दी में अनुवाद हो रहा है...' : 'Translating report to English...');
 
   try {
     const model = document.getElementById('modelSelect').value;
@@ -1213,15 +1251,23 @@ async function translateCurrentResult() {
       language: targetLang,
       model
     });
-    setLanguage(targetLang, false);
     state.currentAnalysis = res.analysis;
+    state.reportLanguage = targetLang;
+    if (!state.translationCache) state.translationCache = {};
+    state.translationCache[targetLang] = res.analysis;
     if (state.currentMeta) state.currentMeta.language = targetLang;
-    renderAnalysisResults(state.currentAnalysis, state.currentMeta);
+    state.isTranslating = false;
+    setLanguage(targetLang, false, false);
+    renderAnalysisResults(state.currentAnalysis, state.currentMeta, null, false);
     showToast(targetLang === 'hi' ? 'हिन्दी अनुवाद पूरा हुआ' : 'Translated to English');
   } catch (err) {
+    state.isTranslating = false;
+    if (btnText) btnText.textContent = state.reportLanguage === 'hi' ? 'Translate to English' : 'Translate to हिन्दी';
     showToast(`Translation failed: ${err.message}`);
   } finally {
-    btn.disabled = false;
+    state.isTranslating = false;
+    if (btn) btn.disabled = false;
+    if (langSelect) langSelect.disabled = false;
   }
 }
 
@@ -1458,6 +1504,8 @@ function loadHistoryEntry(id) {
 
   state.currentAnalysis = entry.analysis;
   state.currentMeta = entry;
+  const entryLang = entry.language === 'hi' || /[\u0900-\u097F]/.test(entry.analysis?.summary || '') ? 'hi' : 'en';
+  state.translationCache = { [entryLang]: entry.analysis };
   document.getElementById('emptyState').style.display = 'none';
   document.getElementById('errorState').style.display = 'none';
   renderAnalysisResults(entry.analysis, entry);

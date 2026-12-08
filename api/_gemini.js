@@ -8,11 +8,20 @@ const ALLOWED_MODELS = new Set([
   'gemini-3.5-flash-lite',
   'gemini-3.6-flash',
   'gemini-3.8-flash',
-  'gemini-flash-lite-latest'
+  'gemini-flash-lite-latest',
+  'gemini-3-flash-preview',
+  'gemini-3.1-flash-lite'
 ]);
 
 const DEFAULT_MODEL = 'gemini-3.5-flash';
-const FALLBACK_MODELS = ['gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-flash-lite-latest'];
+const FALLBACK_MODELS = [
+  'gemini-3.5-flash-lite',
+  'gemini-3.5-flash',
+  'gemini-3.6-flash',
+  'gemini-flash-lite-latest',
+  'gemini-3.1-flash-lite',
+  'gemini-3-flash-preview'
+];
 
 function resolveApiKey(headerKey) {
   const envKey = (process.env.GEMINI_API_KEY || '').trim();
@@ -116,14 +125,26 @@ async function callGemini({ apiKey, model, prompt, expectJson = true, maxTokens 
       generationConfig.responseMimeType = 'application/json';
     }
 
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig
-      })
-    });
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 14000);
+    let response;
+    try {
+      response = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig
+        })
+      });
+    } catch (fetchErr) {
+      clearTimeout(timer);
+      lastError = new Error(fetchErr.name === 'AbortError' ? `${candidateModel} timed out.` : fetchErr.message);
+      lastError.status = 504;
+      continue;
+    }
+    clearTimeout(timer);
 
     const payload = await response.json().catch(() => ({}));
 
@@ -196,7 +217,7 @@ Return ONLY valid JSON with the exact same structure.
 JSON to translate:
 ${JSON.stringify(analysis)}`;
 
-    const { text, modelUsed } = await callGemini({ apiKey: key, model, prompt, expectJson: true, maxTokens: 4096 });
+    const { text, modelUsed } = await callGemini({ apiKey: key, model, prompt, expectJson: true, maxTokens: 8192 });
     const parsed = extractJsonObject(text);
     return {
       ok: true,
@@ -233,7 +254,7 @@ ${jobDesc.slice(0, 18000)}
 
 Return ONLY a valid JSON object matching the exact schema specified above.`;
 
-  const { text, modelUsed } = await callGemini({ apiKey: key, model, prompt: fullPrompt, expectJson: true, maxTokens: 4096 });
+  const { text, modelUsed } = await callGemini({ apiKey: key, model, prompt: fullPrompt, expectJson: true, maxTokens: 8192 });
   const parsed = extractJsonObject(text);
   const normalized = normalizeAnalysis(parsed);
 
