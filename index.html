@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light" data-brand="editorial">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Career Copilot — Resume Intelligence Studio</title>
+  <meta name="description" content="AI-powered ATS resume analyzer, prompt engineering studio, skill-gap detector, and career copilot powered by Google Gemini.">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23ea580c'%3E%3Cpath d='M12 2L2 7l10 5 10-5-10-5zm0 10L2 7v10l10 5 10-5V7l-10 5z'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+  <!-- PDF.js for client-side PDF resume parsing -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
+  <!-- jsPDF for clean PDF report export -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
+</head>
+<body>
+  <!-- Top Navigation Bar -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2L2 7l10 5 10-5-10-5z"/>
+            <path d="M2 17l10 5 10-5"/>
+            <path d="M2 12l10 5 10-5"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <span id="brandTitle" class="brand-name">AI Career Copilot</span>
+          <span class="brand-sub" data-i18n="brandSub">Resume Intelligence Studio</span>
+        </div>
+      </div>
+
+      <nav class="topbar-actions" aria-label="Workspace controls">
+        <button type="button" id="connectionPill" class="status-pill status-checking" onclick="openModal('settingsModal')" title="Configure Gemini API Credentials">
+          <span class="status-dot"></span>
+          <span id="connectionLabel">Checking API...</span>
+        </button>
+
+        <div class="lang-switch" role="group" aria-label="Language switch">
+          <button type="button" class="lang-btn active" data-lang="en" onclick="setLanguage('en')">EN</button>
+          <button type="button" class="lang-btn" data-lang="hi" onclick="setLanguage('hi')">हिन्दी</button>
+        </div>
+
+        <button type="button" class="nav-btn" onclick="openModal('promptModal')" title="Open Prompt Engineering Studio">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+          <span data-i18n="btnPromptStudio">Prompt Studio</span>
+        </button>
+
+        <button type="button" class="nav-btn" onclick="toggleHistoryDrawer(true)" title="View Saved Analysis History">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          <span data-i18n="btnHistory">History</span>
+          <span id="historyCountBadge" class="count-badge">0</span>
+        </button>
+
+        <button type="button" id="themeToggleBtn" class="icon-btn" onclick="toggleTheme()" title="Toggle Dark Mode" aria-label="Toggle Dark Mode">
+          <svg id="themeIconSun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none;"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          <svg id="themeIconMoon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+
+        <button type="button" class="icon-btn" onclick="openModal('settingsModal')" title="Settings & Brand Customization" aria-label="Settings">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- Hero Intro Strip -->
+    <section class="intro-strip">
+      <div>
+        <h1 class="intro-title" data-i18n="heroTitle">Evaluate your resume against any role with structured ATS precision</h1>
+        <p class="intro-desc" data-i18n="heroDesc">Upload a PDF or paste your resume, select a recruiter persona in Prompt Studio, and receive data-backed scoring, missing keywords, skill gaps, and bullet rewrites.</p>
+      </div>
+      <div class="intro-actions">
+        <button type="button" class="btn-secondary" onclick="loadSamplePair('swe')" data-i18n="btnLoadSample">Load Sample Resume &amp; JD</button>
+        <button type="button" class="btn-ghost" onclick="clearInputs()" data-i18n="btnClear">Clear</button>
+      </div>
+    </section>
+
+    <!-- Input Workbench Grid -->
+    <section class="input-grid" aria-label="Resume and Job Description Inputs">
+      <!-- Resume Panel -->
+      <div class="panel input-panel">
+        <div class="panel-header">
+          <div class="panel-title-group">
+            <span class="panel-icon icon-resume" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+            </span>
+            <div>
+              <h2 data-i18n="resumeHeading">Your Resume</h2>
+              <span id="resumeStats" class="meta-counter">0 words · 0 chars</span>
+            </div>
+          </div>
+          <label class="upload-trigger" for="pdfFileInput">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            <span data-i18n="btnUploadPdf">Upload PDF / TXT</span>
+          </label>
+          <input type="file" id="pdfFileInput" accept=".pdf,.txt,.md" hidden>
+        </div>
+
+        <div id="pdfDropzone" class="dropzone" tabindex="0" role="button" aria-label="Drop PDF or TXT resume file here">
+          <div id="dropzoneIdle" class="dropzone-content">
+            <span class="dropzone-label" data-i18n="dropzoneHint">Drag &amp; drop a PDF/TXT resume here, or click to browse — parsed privately in your browser</span>
+          </div>
+          <div id="dropzoneActiveFile" class="file-pill" style="display:none;">
+            <span id="uploadedFileName">resume.pdf</span>
+            <span id="uploadedFileMeta" class="file-meta">2 pages</span>
+            <button type="button" class="file-clear" onclick="clearUploadedFile(event)" aria-label="Remove uploaded file">&times;</button>
+          </div>
+        </div>
+
+        <textarea id="resume" class="editor-area" placeholder="Paste your full resume text here (experience, projects, skills, education, metrics)..." oninput="updateTextStats()"></textarea>
+      </div>
+
+      <!-- Job Description Panel -->
+      <div class="panel input-panel">
+        <div class="panel-header">
+          <div class="panel-title-group">
+            <span class="panel-icon icon-jd" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
+            </span>
+            <div>
+              <h2 data-i18n="jdHeading">Target Job Description</h2>
+              <span id="jdStats" class="meta-counter">0 words · 0 chars</span>
+            </div>
+          </div>
+
+          <select id="sampleJdSelect" class="compact-select" onchange="onSampleSelect(this.value)" aria-label="Load sample preset">
+            <option value="" data-i18n="optLoadPreset">Sample Roles...</option>
+            <option value="swe">Mid-Level Full-Stack Engineer</option>
+            <option value="aiml">AI / ML Engineering Intern</option>
+            <option value="analyst">Product &amp; Data Analyst</option>
+          </select>
+        </div>
+
+        <div class="role-label-row">
+          <label for="roleLabelInput" class="inline-label" data-i18n="labelRoleTag">Target label (optional):</label>
+          <input type="text" id="roleLabelInput" class="inline-input" placeholder="e.g. Stripe — Backend Engineer">
+        </div>
+
+        <textarea id="jobDesc" class="editor-area" placeholder="Paste the full job description here (title, required skills, responsibilities, qualifications)..." oninput="updateTextStats()"></textarea>
+      </div>
+    </section>
+
+    <!-- Execution Control Bar -->
+    <section class="control-bar panel" aria-label="Analysis Configuration">
+      <div class="control-fields">
+        <div class="control-group">
+          <label for="personaSelect" data-i18n="labelPersona">AI Persona</label>
+          <select id="personaSelect" class="control-select" onchange="selectPersona(this.value)">
+            <option value="general">General Career Coach &amp; ATS Specialist</option>
+            <option value="tech">FAANG / Tech Industry Specialist</option>
+            <option value="fresher">Fresh Graduate &amp; Campus Advisor</option>
+            <option value="changer">Career Transition Guide</option>
+            <option value="custom">Custom Prompt (Prompt Studio)</option>
+          </select>
+        </div>
+
+        <div class="control-group">
+          <label for="modelSelect" data-i18n="labelModel">Gemini Model</label>
+          <select id="modelSelect" class="control-select" onchange="savePreferences()">
+            <option value="gemini-3.5-flash">Gemini 3.5 Flash (Recommended)</option>
+            <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite (Fast / High Quota)</option>
+            <option value="gemini-3.6-flash">Gemini 3.6 Flash (Advanced)</option>
+            <option value="gemini-3.8-flash">Gemini 3.8 Flash (Latest Preview)</option>
+          </select>
+        </div>
+
+        <div class="control-group">
+          <label for="outputLangSelect" data-i18n="labelOutputLang">Report Language</label>
+          <select id="outputLangSelect" class="control-select" onchange="setLanguage(this.value)">
+            <option value="en">English</option>
+            <option value="hi">हिन्दी (Hindi)</option>
+          </select>
+        </div>
+      </div>
+
+      <button type="button" id="analyzeBtn" class="btn-primary analyze-cta" onclick="analyzeResume()">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+        <span data-i18n="btnAnalyze">Analyze Resume</span>
+      </button>
+    </section>
+
+    <!-- Dynamic Results / State Container -->
+    <section id="resultsSection" class="results-section" aria-live="polite">
+      <!-- Empty State -->
+      <div id="emptyState" class="panel empty-state">
+        <div class="empty-grid">
+          <div class="empty-copy">
+            <h3 data-i18n="emptyTitle">Ready for your first ATS &amp; career evaluation</h3>
+            <p data-i18n="emptyDesc">Your analysis generates 5 core diagnostics plus deep skill-gap mapping, bullet rewrites, and structured JSON output you can export as PDF or save to history.</p>
+            <div class="empty-cta-row">
+              <button type="button" class="btn-primary" onclick="loadSamplePair('swe')">Try Sample SWE Resume</button>
+              <button type="button" class="btn-secondary" onclick="openModal('promptModal')">Inspect System Prompt</button>
+            </div>
+          </div>
+          <div class="empty-checklist">
+            <div class="check-item"><strong>01 · ATS Match &amp; Sub-Scores</strong><span>Keyword match, experience fit, metrics impact, clarity</span></div>
+            <div class="check-item"><strong>02 · Missing Keyword Extraction</strong><span>Exact terms from the JD absent in your resume</span></div>
+            <div class="check-item"><strong>03 · Skill Gap &amp; Bullet Rewriter</strong><span>Side-by-side matched skills and ATS bullet upgrades</span></div>
+            <div class="check-item"><strong>04 · PDF Export &amp; Version History</strong><span>Download executive PDF reports and track score gains</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Loading State -->
+      <div id="loadingState" class="panel loading-state" style="display:none;">
+        <div class="spinner-ring" aria-hidden="true"></div>
+        <h3 id="loadingHeadline" data-i18n="loadingTitle">Analyzing resume against job requirements...</h3>
+        <p id="loadingSubtext" data-i18n="loadingSub">Evaluating ATS alignment, extracting missing keywords, and generating rewrites.</p>
+        <div class="loading-steps">
+          <span class="lstep active" id="lstep1">1. Preparing prompt</span>
+          <span class="lstep" id="lstep2">2. Calling Gemini API</span>
+          <span class="lstep" id="lstep3">3. Validating JSON schema</span>
+        </div>
+      </div>
+
+      <!-- Error State -->
+      <div id="errorState" class="error-banner" style="display:none;" role="alert">
+        <div class="error-icon" aria-hidden="true">!</div>
+        <div class="error-body">
+          <strong id="errorTitle">Analysis failed</strong>
+          <p id="errorMessage"></p>
+          <div id="errorActions" class="error-actions"></div>
+        </div>
+      </div>
+
+      <!-- Results Canvas -->
+      <div id="resultsCanvas" style="display:none;">
+        <!-- Executive Hero Banner (Section 1: ATS Match Score + Actions) -->
+        <div class="panel hero-result-card">
+          <div class="hero-score-block">
+            <div class="score-ring-wrap">
+              <svg class="score-svg" viewBox="0 0 120 120" width="132" height="132" aria-hidden="true">
+                <circle class="score-track" cx="60" cy="60" r="52"/>
+                <circle id="scoreProgressCircle" class="score-progress" cx="60" cy="60" r="52" stroke-dasharray="326.73" stroke-dashoffset="326.73"/>
+              </svg>
+              <div class="score-center">
+                <span id="resScore" class="score-value">0</span>
+                <span class="score-denom">/ 100</span>
+              </div>
+            </div>
+            <div id="resScoreBadge" class="verdict-pill">Evaluating</div>
+            <div id="scoreDeltaBadge" class="delta-pill" style="display:none;"></div>
+          </div>
+
+          <div class="hero-meta-block">
+            <div class="hero-meta-top">
+              <div>
+                <span class="eyebrow-tag" data-i18n="secAtsScore">ATS Match Evaluation</span>
+                <h2 id="resRoleTitle" class="result-role-title">Target Role Analysis</h2>
+              </div>
+              <div class="hero-badges">
+                <span id="resSeniority" class="info-chip">Mid-Level Fit</span>
+                <span id="resSalary" class="info-chip accent-chip">Salary Est.</span>
+              </div>
+            </div>
+
+            <!-- 4 Sub-score Progress Bars -->
+            <div class="subscores-grid">
+              <div class="subscore-item">
+                <div class="subscore-head"><span data-i18n="subKeyword">Keyword Match</span><strong id="subValKeyword">0%</strong></div>
+                <div class="bar-track"><div id="subBarKeyword" class="bar-fill" style="width:0%"></div></div>
+              </div>
+              <div class="subscore-item">
+                <div class="subscore-head"><span data-i18n="subExperience">Experience Fit</span><strong id="subValExperience">0%</strong></div>
+                <div class="bar-track"><div id="subBarExperience" class="bar-fill" style="width:0%"></div></div>
+              </div>
+              <div class="subscore-item">
+                <div class="subscore-head"><span data-i18n="subImpact">Impact &amp; Metrics</span><strong id="subValImpact">0%</strong></div>
+                <div class="bar-track"><div id="subBarImpact" class="bar-fill" style="width:0%"></div></div>
+              </div>
+              <div class="subscore-item">
+                <div class="subscore-head"><span data-i18n="subClarity">Clarity &amp; Structure</span><strong id="subValClarity">0%</strong></div>
+                <div class="bar-track"><div id="subBarClarity" class="bar-fill" style="width:0%"></div></div>
+              </div>
+            </div>
+
+            <div class="result-toolbar">
+              <button type="button" class="btn-secondary btn-sm" onclick="exportPdfReport()">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                <span data-i18n="btnExportPdf">Export PDF</span>
+              </button>
+              <button type="button" class="btn-secondary btn-sm" onclick="copyMarkdownReport()">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span data-i18n="btnCopyReport">Copy Report</span>
+              </button>
+              <button type="button" id="translateResultBtn" class="btn-secondary btn-sm" onclick="translateCurrentResult()">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 8l6 6"/><path d="M4 14l6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="M22 22l-5-10-5 10"/><path d="M14 18h6"/></svg>
+                <span id="translateBtnText">Translate to हिन्दी</span>
+              </button>
+              <span id="resMetaTag" class="result-meta-stamp"></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Core 4 Cards Grid (Summary, Missing Keywords, Strengths, Improvements) -->
+        <div class="core-results-grid">
+          <!-- Section 2: AI Summary -->
+          <article class="panel result-card">
+            <div class="card-head">
+              <h3 data-i18n="secSummary">AI Executive Summary</h3>
+            </div>
+            <p id="resSummary" class="summary-copy"></p>
+          </article>
+
+          <!-- Section 3: Missing Keywords -->
+          <article class="panel result-card">
+            <div class="card-head">
+              <h3 data-i18n="secKeywords">Missing Keywords</h3>
+              <button type="button" class="btn-link" onclick="copyAllKeywords()" data-i18n="btnCopyAll">Copy all</button>
+            </div>
+            <p class="card-note" data-i18n="keywordsHint">Click any keyword to copy it. Integrate relevant terms naturally into your bullets or skills section.</p>
+            <div id="resMissingKeywords" class="keyword-cloud"></div>
+          </article>
+
+          <!-- Section 4: Strengths -->
+          <article class="panel result-card">
+            <div class="card-head">
+              <h3 data-i18n="secStrengths">What Your Resume Does Well</h3>
+            </div>
+            <ul id="resStrengths" class="insight-list list-strengths"></ul>
+          </article>
+
+          <!-- Section 5: Recommended Improvements -->
+          <article class="panel result-card">
+            <div class="card-head">
+              <h3 data-i18n="secImprovements">Recommended Improvements</h3>
+            </div>
+            <ul id="resImprovements" class="insight-list list-improvements"></ul>
+          </article>
+        </div>
+
+        <!-- Advanced Intelligence Tabs -->
+        <div class="panel advanced-panel">
+          <div class="tabs-header" role="tablist" aria-label="Advanced diagnostics">
+            <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="skillgap" onclick="switchResultTab('skillgap')" data-i18n="tabSkillGap">Skill Gap Matrix</button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="rewrites" onclick="switchResultTab('rewrites')" data-i18n="tabRewrites">Bullet Rewriter</button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="json" onclick="switchResultTab('json')" data-i18n="tabJson">Structured JSON Inspector</button>
+          </div>
+
+          <div id="tab-skillgap" class="tab-pane active">
+            <div class="skill-matrix">
+              <div class="skill-col">
+                <h4 class="skill-col-title matched" data-i18n="matchedSkills">Matched Skills</h4>
+                <div id="resMatchedSkills" class="skill-tags"></div>
+              </div>
+              <div class="skill-col">
+                <h4 class="skill-col-title gaps" data-i18n="skillGaps">Skill Gaps to Address</h4>
+                <div id="resSkillGaps" class="skill-tags"></div>
+              </div>
+            </div>
+          </div>
+
+          <div id="tab-rewrites" class="tab-pane" style="display:none;">
+            <div id="resBulletRewrites" class="rewrites-list"></div>
+          </div>
+
+          <div id="tab-json" class="tab-pane" style="display:none;">
+            <div class="json-toolbar">
+              <span class="meta-counter">Structured JSON returned by Gemini (Prompt Engineering Output Format)</span>
+              <button type="button" class="btn-secondary btn-sm" onclick="copyRawJson()">Copy JSON</button>
+            </div>
+            <pre id="resJsonPreview" class="json-code"></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="app-footer">
+    <p>Built by <strong id="footerOwnerName">Hemant Gupta</strong> · ApnoAI AI/ML Track · Powered by Google Gemini API</p>
+    <p class="footer-links">
+      <button type="button" class="btn-link" onclick="openModal('settingsModal')">API &amp; Brand Settings</button>
+      <span>·</span>
+      <button type="button" class="btn-link" onclick="openModal('promptModal')">Prompt Engineering Studio</button>
+    </p>
+  </footer>
+
+  <!-- History Slide-Over Drawer -->
+  <div id="historyBackdrop" class="drawer-backdrop" onclick="toggleHistoryDrawer(false)"></div>
+  <aside id="historyDrawer" class="drawer" aria-label="Analysis History" aria-hidden="true">
+    <div class="drawer-header">
+      <div>
+        <h2 data-i18n="historyTitle">Analysis History</h2>
+        <span id="historyTrendSummary" class="meta-counter">Saved locally in your browser</span>
+      </div>
+      <button type="button" class="icon-btn" onclick="toggleHistoryDrawer(false)" aria-label="Close history">&times;</button>
+    </div>
+    <div class="drawer-controls">
+      <input type="search" id="historySearch" class="search-input" placeholder="Filter by role, score, or persona..." oninput="renderHistoryList()">
+      <button type="button" class="btn-ghost btn-sm" onclick="clearAllHistory()">Clear all</button>
+    </div>
+    <div id="historyList" class="drawer-body"></div>
+  </aside>
+
+  <!-- Prompt Engineering Studio Modal -->
+  <div id="promptModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="promptModalTitle" style="display:none;">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <div>
+          <h2 id="promptModalTitle">Prompt Engineering Studio</h2>
+          <p class="modal-subtitle">Customize the 4-part System Prompt (Role, Task, Format, Rules) and save prompt versions.</p>
+        </div>
+        <button type="button" class="icon-btn" onclick="closeModal('promptModal')" aria-label="Close modal">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="preset-bar">
+          <span class="preset-label">Persona Presets:</span>
+          <button type="button" class="chip-btn" onclick="applyPromptPreset('general')">General ATS Coach</button>
+          <button type="button" class="chip-btn" onclick="applyPromptPreset('tech')">FAANG Tech Recruiter</button>
+          <button type="button" class="chip-btn" onclick="applyPromptPreset('fresher')">Fresh Grad Advisor</button>
+          <button type="button" class="chip-btn" onclick="applyPromptPreset('changer')">Career Changer Guide</button>
+        </div>
+
+        <div class="prompt-grid">
+          <div class="field-block">
+            <label for="promptRole">1. ROLE — Who is the AI?</label>
+            <textarea id="promptRole" rows="3" oninput="markPromptCustom()"></textarea>
+          </div>
+          <div class="field-block">
+            <label for="promptTask">2. TASK — What should it do?</label>
+            <textarea id="promptTask" rows="3" oninput="markPromptCustom()"></textarea>
+          </div>
+          <div class="field-block">
+            <label for="promptRules">3. RULES — Constraints &amp; Scoring Standards</label>
+            <textarea id="promptRules" rows="4" oninput="markPromptCustom()"></textarea>
+          </div>
+          <div class="field-block">
+            <div class="field-label-row">
+              <label for="promptFormat">4. OUTPUT FORMAT — Enforced JSON Schema</label>
+              <label class="checkbox-inline"><input type="checkbox" id="lockSchemaCheck" checked onchange="toggleSchemaLock()"> Lock schema</label>
+            </div>
+            <textarea id="promptFormat" rows="4" readonly></textarea>
+          </div>
+        </div>
+
+        <!-- Prompt Versioning Bar -->
+        <div class="versioning-box">
+          <div class="version-save-row">
+            <input type="text" id="promptVersionName" class="inline-input" placeholder="Version name (e.g. v2 - Strict System Design)">
+            <button type="button" class="btn-secondary btn-sm" onclick="savePromptVersion()">Save Version</button>
+          </div>
+          <div id="promptVersionList" class="version-chips"></div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <span id="promptCharCount" class="meta-counter">0 chars</span>
+        <div class="modal-actions">
+          <button type="button" class="btn-ghost" onclick="applyPromptPreset('general')">Reset Default</button>
+          <button type="button" class="btn-primary" onclick="savePromptChanges()">Apply Prompt</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings, Credentials & Brand Customization Modal -->
+  <div id="settingsModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle" style="display:none;">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h2 id="settingsModalTitle">Credentials &amp; Brand Settings</h2>
+          <p class="modal-subtitle">Configure your Gemini API connection and customize your copilot identity.</p>
+        </div>
+        <button type="button" class="icon-btn" onclick="closeModal('settingsModal')" aria-label="Close modal">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <!-- Credentials Block -->
+        <div class="settings-section">
+          <h3>Gemini API Connection</h3>
+          <div id="serverKeyNotice" class="info-banner">
+            Checking server environment configuration...
+          </div>
+
+          <div class="field-block" style="margin-top:12px;">
+            <label for="localApiKeyInput">Local / Fallback Gemini API Key (optional when Vercel Env Var is set)</label>
+            <div class="key-input-row">
+              <input type="password" id="localApiKeyInput" class="text-input" placeholder="AIzaSy... (from aistudio.google.com)" autocomplete="off">
+              <button type="button" class="btn-secondary btn-sm" onclick="toggleKeyVisibility()">Show</button>
+            </div>
+            <span class="field-hint">Stored only in this browser's localStorage. For production on Vercel, add <code>GEMINI_API_KEY</code> in Vercel Project Settings &rarr; Environment Variables so your key stays completely hidden on the server.</span>
+          </div>
+
+          <div class="settings-btn-row">
+            <button type="button" class="btn-primary btn-sm" onclick="saveAndTestApiKey()">Save &amp; Test Connection</button>
+            <button type="button" class="btn-ghost btn-sm" onclick="clearLocalApiKey()">Remove Local Key</button>
+          </div>
+          <div id="apiTestFeedback" class="test-feedback" style="display:none;"></div>
+        </div>
+
+        <!-- Brand Customization Block (Part 5 of Guide) -->
+        <div class="settings-section">
+          <h3>Brand &amp; UI Customization</h3>
+          <div class="brand-form-grid">
+            <div class="field-block">
+              <label for="customBrandName">App Title</label>
+              <input type="text" id="customBrandName" class="text-input" placeholder="AI Career Copilot">
+            </div>
+            <div class="field-block">
+              <label for="customOwnerName">Your Name (Footer)</label>
+              <input type="text" id="customOwnerName" class="text-input" placeholder="Your Name">
+            </div>
+          </div>
+
+          <div class="field-block" style="margin-top:12px;">
+            <label>Color Palette Preset</label>
+            <div class="palette-grid">
+              <button type="button" class="palette-chip" data-brand-opt="editorial" onclick="setBrandTheme('editorial')"><span class="swatch" style="background:#ea580c"></span>Editorial Copper</button>
+              <button type="button" class="palette-chip" data-brand-opt="startup" onclick="setBrandTheme('startup')"><span class="swatch" style="background:#3b82f6"></span>Tech Startup</button>
+              <button type="button" class="palette-chip" data-brand-opt="creative" onclick="setBrandTheme('creative')"><span class="swatch" style="background:#8b5cf6"></span>Creative Studio</button>
+              <button type="button" class="palette-chip" data-brand-opt="executive" onclick="setBrandTheme('executive')"><span class="swatch" style="background:#10b981"></span>Executive Emerald</button>
+              <button type="button" class="palette-chip" data-brand-opt="finance" onclick="setBrandTheme('finance')"><span class="swatch" style="background:#d97706"></span>Finance Gold</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <span></span>
+        <div class="modal-actions">
+          <button type="button" class="btn-primary" onclick="saveBrandSettings(); closeModal('settingsModal');">Done</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
