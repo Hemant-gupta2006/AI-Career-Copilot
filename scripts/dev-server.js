@@ -7,12 +7,13 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 
-const healthHandler = require('./api/health');
-const analyzeHandler = require('./api/analyze');
+const ROOT_DIR = path.resolve(__dirname, '..');
+const healthHandler = require(path.join(ROOT_DIR, 'api', 'health'));
+const analyzeHandler = require(path.join(ROOT_DIR, 'api', 'analyze'));
 
 // Minimal .env loader (no external dependencies required)
 function loadEnvFile() {
-  const envPath = path.join(__dirname, '.env');
+  const envPath = path.join(ROOT_DIR, '.env');
   if (!fs.existsSync(envPath)) return;
   const lines = fs.readFileSync(envPath, 'utf8').split(/\r?\n/);
   for (const line of lines) {
@@ -60,11 +61,11 @@ const server = http.createServer(async (req, res) => {
   // Static file serving
   let safePath = pathname === '/' ? '/index.html' : pathname;
   safePath = path.normalize(safePath).replace(/^(\.\.[/\\])+/, '');
-  const filePath = path.join(__dirname, safePath);
+  const filePath = path.join(ROOT_DIR, safePath);
 
   // Prevent access to backend/env files
-  const rel = path.relative(__dirname, filePath);
-  if (rel.startsWith('..') || rel.startsWith('api') || rel.startsWith('.env') || rel === 'server.js') {
+  const rel = path.relative(ROOT_DIR, filePath);
+  if (rel.startsWith('..') || rel.startsWith('api') || rel.startsWith('scripts') || rel.startsWith('.env')) {
     res.statusCode = 403;
     res.end('Forbidden');
     return;

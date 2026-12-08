@@ -2,13 +2,9 @@
   "name": "ai-career-copilot",
   "version": "1.0.0",
   "description": "AI Career Copilot — Resume Analyzer & Prompt Engineering Studio powered by Google Gemini API",
-  "main": "server.js",
   "scripts": {
-    "start": "node server.js",
-    "dev": "node server.js"
-  },
-  "engines": {
-    "node": ">=18.0.0"
+    "start": "node scripts/dev-server.js",
+    "dev": "node scripts/dev-server.js"
   },
   "license": "MIT"
 }

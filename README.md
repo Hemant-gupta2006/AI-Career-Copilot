@@ -22,12 +22,14 @@ An AI-powered Resume Analyzer & Prompt Engineering Studio built with **Google Ge
 ```
 ├── index.html          # Main application UI
 ├── styles.css          # Design system, light/dark themes, responsive & print styles
-├── app.js              # Frontend state, PDF.js, Prompt Studio, History, Exports
+├── assets/
+│   └── app.js          # Frontend state, PDF.js, Prompt Studio, History, Exports
 ├── api/
 │   ├── _gemini.js      # Shared Gemini API client, JSON extractor & normalizer
 │   ├── analyze.js      # Vercel serverless endpoint (POST /api/analyze)
 │   └── health.js       # Health & env-key check endpoint (GET /api/health)
-├── server.js           # Zero-dependency local Node.js dev server
+├── scripts/
+│   └── dev-server.js   # Zero-dependency local Node.js dev server
 ├── vercel.json         # Vercel deployment config
 ├── .env.example        # Environment variable template
 └── package.json
