@@ -187,10 +187,10 @@ const UI_TEXT = {
     brandSub: 'Resume Intelligence Studio',
     btnPromptStudio: 'Prompt Studio',
     btnHistory: 'History',
-    heroTitle: 'Evaluate your resume against any role with structured ATS precision',
-    heroDesc: 'Upload a PDF or paste your resume, select a recruiter persona in Prompt Studio, and receive data-backed scoring, missing keywords, skill gaps, and bullet rewrites.',
-    btnLoadSample: 'Load Sample Resume & JD',
-    btnClear: 'Clear',
+    heroTitle: 'NO FLUFF. PURE ATS SIGNAL.',
+    heroDesc: 'FORM FOLLOWS FUNCTION // UPLOAD A PDF OR PASTE YOUR RESUME, SELECT A RECRUITER PERSONA, AND RECEIVE STRUCTURED ATS SCORING, SKILL GAPS & BULLET REWRITES.',
+    btnLoadSample: 'LOAD SAMPLE RESUME & JD',
+    btnClear: 'CLEAR',
     resumeHeading: 'Your Resume',
     btnUploadPdf: 'Upload PDF / TXT',
     dropzoneHint: 'Drag & drop a PDF/TXT resume here, or click to browse — parsed privately in your browser',
@@ -200,8 +200,8 @@ const UI_TEXT = {
     labelPersona: 'AI Persona',
     labelModel: 'Gemini Model',
     labelOutputLang: 'Report Language',
-    btnAnalyze: 'Analyze Resume',
-    emptyTitle: 'Ready for your first ATS & career evaluation',
+    btnAnalyze: 'SUBMIT // ANALYZE RESUME',
+    emptyTitle: 'READY FOR YOUR FIRST ATS & CAREER AUDIT',
     emptyDesc: 'Your analysis generates 5 core diagnostics plus deep skill-gap mapping, bullet rewrites, and structured JSON output you can export as PDF or save to history.',
     loadingTitle: 'Analyzing resume against job requirements...',
     loadingSub: 'Evaluating ATS alignment, extracting missing keywords, and generating rewrites.',
@@ -282,7 +282,8 @@ const state = {
   history: [],
   promptVersions: [],
   isAnalyzing: false,
-  isTranslating: false
+  isTranslating: false,
+  lenis: null
 };
 
 // Utility: Safe HTML escaping
@@ -314,7 +315,73 @@ document.addEventListener('DOMContentLoaded', () => {
   setupDropzone();
   updateTextStats();
   checkConnectionHealth();
+  initMotionEngine();
 });
+
+function initMotionEngine() {
+  const prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // Lenis Smooth Scroll
+  if (!prefersReduced && typeof window.Lenis === 'function') {
+    state.lenis = new window.Lenis({
+      duration: 1.05,
+      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+      smoothWheel: true
+    });
+  }
+
+  // GSAP + ScrollTrigger
+  if (typeof window.gsap === 'undefined') {
+    if (state.lenis) {
+      const raf = (time) => {
+        state.lenis.raf(time);
+        requestAnimationFrame(raf);
+      };
+      requestAnimationFrame(raf);
+    }
+    return;
+  }
+
+  const gsap = window.gsap;
+  if (window.ScrollTrigger) {
+    gsap.registerPlugin(window.ScrollTrigger);
+  }
+
+  if (state.lenis) {
+    if (window.ScrollTrigger) {
+      state.lenis.on('scroll', window.ScrollTrigger.update);
+    }
+    gsap.ticker.add((time) => {
+      state.lenis.raf(time * 1000);
+    });
+    gsap.ticker.lagSmoothing(0);
+  }
+
+  if (prefersReduced) return;
+
+  // Crisp Neo-Brutalist entrance sequence
+  const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
+  tl.from('.gsap-hero-poster', { y: 22, opacity: 0, duration: 0.42, clearProps: 'transform,opacity' })
+    .from('.gsap-hero-actions .btn-brutal', { y: 12, opacity: 0, duration: 0.3, stagger: 0.06, clearProps: 'transform,opacity' }, '-=0.2')
+    .from('.gsap-reveal-card', { y: 18, opacity: 0, duration: 0.36, stagger: 0.08, clearProps: 'transform,opacity' }, '-=0.18');
+
+  if (window.ScrollTrigger) {
+    gsap.utils.toArray('.gsap-scroll-reveal').forEach((el) => {
+      gsap.from(el, {
+        y: 20,
+        opacity: 0,
+        duration: 0.38,
+        ease: 'power3.out',
+        clearProps: 'transform,opacity',
+        scrollTrigger: {
+          trigger: el,
+          start: 'top 92%',
+          once: true
+        }
+      });
+    });
+  }
+}
 
 function initPdfWorker() {
   if (window.pdfjsLib) {
@@ -1097,26 +1164,44 @@ function renderAnalysisResults(analysis, meta, delta = null, shouldScroll = true
 
   let tierColor = 'var(--danger)';
   let tierBg = 'var(--danger-soft)';
+  let tierInk = 'var(--text)';
   let tierText = isHi ? 'बड़े सुधार की आवश्यकता' : 'Needs Major Tailoring';
   if (score >= 80) {
     tierColor = 'var(--success)';
     tierBg = 'var(--success-soft)';
+    tierInk = '#000000';
     tierText = isHi ? 'उत्कृष्ट मिलान' : 'Strong Match';
   } else if (score >= 60) {
-    tierColor = 'var(--warning)';
-    tierBg = 'var(--warning-soft)';
+    tierColor = 'var(--ink)';
+    tierBg = 'var(--accent)';
+    tierInk = 'var(--accent-ink)';
     tierText = isHi ? 'अच्छा मिलान' : 'Good Match';
   } else if (score >= 45) {
     tierText = isHi ? 'औसत मिलान' : 'Fair Match';
   }
 
   progressCircle.style.stroke = tierColor;
-  document.getElementById('resScore').textContent = score;
-  document.getElementById('resScore').style.color = tierColor;
+  const resScoreEl = document.getElementById('resScore');
+  resScoreEl.style.color = tierColor;
+
+  if (shouldScroll && typeof window.gsap !== 'undefined' && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+    const counter = { val: 0 };
+    resScoreEl.textContent = '0';
+    window.gsap.to(counter, {
+      val: score,
+      duration: 0.75,
+      ease: 'power2.out',
+      onUpdate: () => {
+        resScoreEl.textContent = String(Math.round(counter.val));
+      }
+    });
+  } else {
+    resScoreEl.textContent = score;
+  }
 
   const badge = document.getElementById('resScoreBadge');
   badge.textContent = tierText;
-  badge.style.color = tierColor;
+  badge.style.color = tierInk;
   badge.style.background = tierBg;
 
   const deltaEl = document.getElementById('scoreDeltaBadge');
@@ -1197,7 +1282,21 @@ function renderAnalysisResults(analysis, meta, delta = null, shouldScroll = true
   document.getElementById('resJsonPreview').textContent = JSON.stringify(analysis, null, 2);
 
   if (shouldScroll) {
-    canvas.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (typeof window.gsap !== 'undefined' && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+      window.gsap.from('#resultsCanvas .hero-result-card, #resultsCanvas .result-card, #resultsCanvas .advanced-panel', {
+        y: 18,
+        opacity: 0,
+        duration: 0.35,
+        stagger: 0.06,
+        ease: 'power3.out',
+        clearProps: 'transform,opacity'
+      });
+    }
+    if (state.lenis) {
+      state.lenis.scrollTo('#resultsSection', { offset: -84, duration: 0.85 });
+    } else {
+      canvas.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
   }
 }
 
@@ -1533,17 +1632,23 @@ function toggleHistoryDrawer(open) {
   drawer.classList.toggle('open', open);
   backdrop.classList.toggle('open', open);
   drawer.setAttribute('aria-hidden', String(!open));
+  if (state.lenis) {
+    if (open) state.lenis.stop();
+    else state.lenis.start();
+  }
 }
 
 // Modals
 function openModal(id) {
   const modal = document.getElementById(id);
   if (modal) modal.style.display = 'flex';
+  if (state.lenis) state.lenis.stop();
 }
 
 function closeModal(id) {
   const modal = document.getElementById(id);
   if (modal) modal.style.display = 'none';
+  if (state.lenis) state.lenis.start();
 }
 
 document.addEventListener('keydown', (e) => {
